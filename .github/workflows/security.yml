@@ -14,15 +14,16 @@ name: security
 # 2. A pull request from a fork or anybody else (event pull_request_target): the code of the pull request is NEVER checked out
 #    or run here, and the agent has no token that can merge. The agent only reads the diff (as data: everything in the pull request
 #    is untrusted and may try to give it orders) and writes a decision. It gets no shell in this job: a step saves the pull request
-#    to files and another step posts the comment it writes, so an injected instruction cannot run commands or reach the network.
-#    A separate step without the agent merges only if the decision says so AND fixed rules hold (small change, no workflow /
-#    dependency / build-script / install-script files, CI green).
+#    to files and another step posts the comment it writes, so an injected instruction cannot run commands from the pull request.
+#    It can still read files (its own environment included), so it can make the model repeat its API key: the key is disposable,
+#    and `--offline` stops the tools from downloading binaries. A separate step without the agent merges only if the decision says
+#    so AND fixed rules hold (small change, no workflow / dependency / build-script / install-script files, CI green).
 #
-# What the agent cannot do, in any job:
-# set a variable for a later step (`GITHUB_ENV` and `GITHUB_PATH` are turned aside in the jobs that run it with a shell,
-# so an injected BASH_ENV cannot reach the step that holds the token). What it can still do is talk to the network, so an
-# injection that makes it run code can leak its API key: treat the key as disposable and rotate it when a pull request from
-# a stranger looks like it tried.
+# What the agent must not do, in any job: set a variable for a later step. `GITHUB_ENV` and `GITHUB_PATH` are turned aside in
+# the jobs that run the agent, and the files are emptied again before the next step, so a file of the pull request cannot inject
+# a simple BASH_ENV or PATH into the step that holds the token. This is not a boundary against code that really runs: a shell can
+# still find the runner's own files or leave a process behind. Treat the API key as disposable and rotate it when a pull request
+# from a stranger looks like it tried.
 # 3. Once a week (a weekday and hour of its own per repository, so the usage is spread over the week), and by hand: the agent
 #    merges the open Dependabot pull requests whose checks pass, handles the open Dependabot alerts, reads the whole repository,
 #    fixes the vulnerabilities, opens a pull request and merges it once the checks pass. A first step decides in a few seconds
@@ -75,6 +76,10 @@ jobs:
                   ref: ${{ github.event.pull_request.head.ref }}
                   fetch-depth: 0
                   token: ${{ (github.event.pull_request.user.login == github.repository_owner && secrets.WEEKLY_SECURITY_TOKEN) || github.token }}
+            - name: Git identity for the fix commit
+              run: |
+                  git config user.name "security-agent"
+                  git config user.email "security-agent@users.noreply.github.com"
             - name: Decision file
               run: echo "DECISION=$RUNNER_TEMP/decision.json" >> "$GITHUB_ENV"
             - name: Was the last commit made by this job?
@@ -163,6 +168,14 @@ jobs:
                       --tools "read,grep,find,ls,write,bash" \
                       --no-extensions --no-skills --no-mcp --no-context-files --no-approve \
                       "$PROMPT"
+            - name: Discard environment changes made by the agent
+              shell: /bin/sh -e {0}
+              run: |
+                  tmp=$(/usr/bin/mktemp)
+                  /usr/bin/grep -E '^DECISION=' "$GITHUB_ENV" > "$tmp" || true
+                  /bin/cat "$tmp" > "$GITHUB_ENV"
+                  /bin/rm -f "$tmp"
+                  : > "$GITHUB_PATH"
             - name: Merge if the review found nothing left and the pull request looks finished
               env:
                   GH_TOKEN: ${{ secrets.WEEKLY_SECURITY_TOKEN }}
@@ -290,10 +303,18 @@ jobs:
                   # a file of the pull request could otherwise make it write BASH_ENV there and run code
                   # in the step that holds the token.
                   GITHUB_ENV="$RUNNER_TEMP/env.ignored" GITHUB_PATH="$RUNNER_TEMP/path.ignored" \
-                  pi -p --no-session --provider opencode-go --model deepseek-v4.1-flash --thinking low \
+                  pi -p --no-session --offline --provider opencode-go --model deepseek-v4.1-flash --thinking low \
                       --tools "read,grep,find,ls,write" \
                       --no-extensions --no-skills --no-mcp --no-context-files --no-approve \
                       "$PROMPT"
+            - name: Discard environment changes made by the agent
+              shell: /bin/sh -e {0}
+              run: |
+                  tmp=$(/usr/bin/mktemp)
+                  /usr/bin/grep -E '^DECISION=' "$GITHUB_ENV" > "$tmp" || true
+                  /bin/cat "$tmp" > "$GITHUB_ENV"
+                  /bin/rm -f "$tmp"
+                  : > "$GITHUB_PATH"
             - name: Post the comment written by the agent
               env:
                   GH_TOKEN: ${{ github.token }}
@@ -370,6 +391,10 @@ jobs:
               with:
                   fetch-depth: 0
                   token: ${{ secrets.WEEKLY_SECURITY_TOKEN || github.token }}
+            - name: Git identity for the commit
+              run: |
+                  git config user.name "security-agent"
+                  git config user.email "security-agent@users.noreply.github.com"
             - name: Does anything need the agent?
               id: gate
               env:
@@ -397,6 +422,7 @@ jobs:
               with:
                   node-version: 24
             - name: Install pi
+              if: steps.gate.outputs.run == 'true'
               run: |
                   command -v pi >/dev/null && exit 0
                   # Install outside the checkout: npm reads the .npmrc of the current directory, and the
