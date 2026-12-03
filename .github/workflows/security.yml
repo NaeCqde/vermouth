@@ -132,12 +132,20 @@ jobs:
                   # The agent must not set the environment of the next step (GITHUB_ENV / GITHUB_PATH):
                   # a file of the pull request could otherwise make it write BASH_ENV there and run code
                   # in the step that holds the token.
+                  # Delete the file commands before the agent (so it cannot append to them) and after it
+                  # (the runner reads them when the step ends; anything the agent wrote must not be read).
+                  # GITHUB_OUTPUT / GITHUB_STATE would otherwise also reveal the random file suffix.
                   rm -f "$RUNNER_TEMP"/_runner_file_commands/* 2>/dev/null || true
+                  rc=0
                   GITHUB_ENV="$RUNNER_TEMP/env.ignored" GITHUB_PATH="$RUNNER_TEMP/path.ignored" \
+                  GITHUB_OUTPUT="$RUNNER_TEMP/output.ignored" GITHUB_STATE="$RUNNER_TEMP/state.ignored" \
+                  GITHUB_STEP_SUMMARY="$RUNNER_TEMP/summary.ignored" \
                   pi -p --no-session --provider opencode-go --model deepseek-v4.1-flash --thinking low \
                       --tools "read,grep,find,ls,edit,write,bash" \
                       --no-extensions --no-skills --no-mcp --no-context-files --no-approve \
-                      "$PROMPT"
+                      "$PROMPT" || rc=$?
+                  rm -f "$RUNNER_TEMP"/_runner_file_commands/* 2>/dev/null || true
+                  exit "$rc"
             # The head is a fix that an earlier run of this job pushed (that run was cancelled by the push): this run only verifies the
             # fix and decides, it changes nothing.
             - name: "Fix of an earlier run: verify and decide (pi, opencode-go deepseek-v4.1-flash)"
@@ -164,12 +172,20 @@ jobs:
                   # The agent must not set the environment of the next step (GITHUB_ENV / GITHUB_PATH):
                   # a file of the pull request could otherwise make it write BASH_ENV there and run code
                   # in the step that holds the token.
+                  # Delete the file commands before the agent (so it cannot append to them) and after it
+                  # (the runner reads them when the step ends; anything the agent wrote must not be read).
+                  # GITHUB_OUTPUT / GITHUB_STATE would otherwise also reveal the random file suffix.
                   rm -f "$RUNNER_TEMP"/_runner_file_commands/* 2>/dev/null || true
+                  rc=0
                   GITHUB_ENV="$RUNNER_TEMP/env.ignored" GITHUB_PATH="$RUNNER_TEMP/path.ignored" \
+                  GITHUB_OUTPUT="$RUNNER_TEMP/output.ignored" GITHUB_STATE="$RUNNER_TEMP/state.ignored" \
+                  GITHUB_STEP_SUMMARY="$RUNNER_TEMP/summary.ignored" \
                   pi -p --no-session --provider opencode-go --model deepseek-v4.1-flash --thinking low \
                       --tools "read,grep,find,ls,write,bash" \
                       --no-extensions --no-skills --no-mcp --no-context-files --no-approve \
-                      "$PROMPT"
+                      "$PROMPT" || rc=$?
+                  rm -f "$RUNNER_TEMP"/_runner_file_commands/* 2>/dev/null || true
+                  exit "$rc"
             - name: Discard environment changes made by the agent
               shell: /bin/sh -e {0}
               run: |
@@ -304,12 +320,20 @@ jobs:
                   # The agent must not set the environment of the next step (GITHUB_ENV / GITHUB_PATH):
                   # a file of the pull request could otherwise make it write BASH_ENV there and run code
                   # in the step that holds the token.
+                  # Delete the file commands before the agent (so it cannot append to them) and after it
+                  # (the runner reads them when the step ends; anything the agent wrote must not be read).
+                  # GITHUB_OUTPUT / GITHUB_STATE would otherwise also reveal the random file suffix.
                   rm -f "$RUNNER_TEMP"/_runner_file_commands/* 2>/dev/null || true
+                  rc=0
                   GITHUB_ENV="$RUNNER_TEMP/env.ignored" GITHUB_PATH="$RUNNER_TEMP/path.ignored" \
+                  GITHUB_OUTPUT="$RUNNER_TEMP/output.ignored" GITHUB_STATE="$RUNNER_TEMP/state.ignored" \
+                  GITHUB_STEP_SUMMARY="$RUNNER_TEMP/summary.ignored" \
                   pi -p --no-session --offline --provider opencode-go --model deepseek-v4.1-flash --thinking low \
                       --tools "read,grep,find,ls,write" \
                       --no-extensions --no-skills --no-mcp --no-context-files --no-approve \
-                      "$PROMPT"
+                      "$PROMPT" || rc=$?
+                  rm -f "$RUNNER_TEMP"/_runner_file_commands/* 2>/dev/null || true
+                  exit "$rc"
             - name: Discard environment changes made by the agent
               shell: /bin/sh -e {0}
               run: |
@@ -470,9 +494,17 @@ jobs:
                   # The agent must not set the environment of the next step (GITHUB_ENV / GITHUB_PATH):
                   # a file of the pull request could otherwise make it write BASH_ENV there and run code
                   # in the step that holds the token.
+                  # Delete the file commands before the agent (so it cannot append to them) and after it
+                  # (the runner reads them when the step ends; anything the agent wrote must not be read).
+                  # GITHUB_OUTPUT / GITHUB_STATE would otherwise also reveal the random file suffix.
                   rm -f "$RUNNER_TEMP"/_runner_file_commands/* 2>/dev/null || true
+                  rc=0
                   GITHUB_ENV="$RUNNER_TEMP/env.ignored" GITHUB_PATH="$RUNNER_TEMP/path.ignored" \
+                  GITHUB_OUTPUT="$RUNNER_TEMP/output.ignored" GITHUB_STATE="$RUNNER_TEMP/state.ignored" \
+                  GITHUB_STEP_SUMMARY="$RUNNER_TEMP/summary.ignored" \
                   pi -p --no-session --provider opencode-go --model deepseek-v4.1-flash --thinking medium \
                       --tools "read,grep,find,ls,edit,write,bash" \
                       --no-extensions --no-skills --no-mcp --no-context-files --no-approve \
-                      "$PROMPT"
+                      "$PROMPT" || rc=$?
+                  rm -f "$RUNNER_TEMP"/_runner_file_commands/* 2>/dev/null || true
+                  exit "$rc"
