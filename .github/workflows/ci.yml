@@ -1,9 +1,10 @@
 name: ci
 
-# Every push and pull request builds the three programs (client, server and, on RISC-V, nanokvm) for every platform and
-# archives them. The `latest` release is updated only by a push to the main branch (its tag moves to the pushed commit); other branches only build; a version
-# tag (`git tag v0.1.0 && git push --tags`), or a run started by hand with a tag name, makes the release of that tag. A pull
-# request does not publish anything. Changes to documentation, the license and editor settings alone do not start it.
+# A push to main and a pull request build the three programs (client, server and, on RISC-V, nanokvm) for every platform and
+# archives them; a push to another branch builds nothing. The `latest` release is updated only by a push to the main branch (its tag
+# moves to the pushed commit); a version tag (`git tag v0.1.0 && git push --tags`), or a run started by hand with a tag name, makes
+# the release of that tag. A pull request does not publish anything. Changes to documentation, the license and editor settings alone
+# do not start it.
 on:
     push:
         # Only a push to main and a pull request run this file: a push to another branch builds nothing, so a stale branch
