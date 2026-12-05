@@ -96,8 +96,8 @@ impl ClientHandshake {
         let secret = device_secret(token);
         let server_public = key_from_b64(server_public_b64)?;
         let mut hs = snow::Builder::new(params())
-            .local_private_key(&secret)
-            .remote_public_key(&server_public)
+            .local_private_key(&secret)?
+            .remote_public_key(&server_public)?
             .build_initiator()?;
         let mut msg = vec![0u8; MAX_REQUEST_LEN];
         let n = hs.write_message(&[], &mut msg)?;
@@ -131,7 +131,7 @@ impl ServerAnswer {
             return Err("request too long".into());
         }
         let secret = key_from_b64(server_secret_b64)?;
-        let mut hs = snow::Builder::new(params()).local_private_key(&secret).build_responder()?;
+        let mut hs = snow::Builder::new(params()).local_private_key(&secret)?.build_responder()?;
         let mut buf = vec![0u8; MAX_REQUEST_LEN];
         hs.read_message(request, &mut buf)?;
         let device: Key = hs.get_remote_static().ok_or("no device key")?.try_into().map_err(|_| "bad device key")?;
