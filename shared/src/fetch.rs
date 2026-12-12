@@ -1,5 +1,5 @@
 use crate::ClientHandshake;
-use reqwest::{Client, StatusCode};
+use reqwest::{redirect::Policy, Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use std::error::Error;
 use zeroize::{Zeroize, Zeroizing};
@@ -23,7 +23,11 @@ impl Drop for Container {
 pub async fn fetch_container(server: &str, token: &str, server_key: &str) -> Result<Container, Box<dyn Error>> {
     let (hs, request) = ClientHandshake::start(token, server_key)?;
 
-    let resp = Client::default()
+    // The server has exactly one endpoint: never follow a redirect, which an on-path attacker could use to make this
+    // client send requests to another host.
+    let resp = Client::builder()
+        .redirect(Policy::none())
+        .build()?
         .post(server)
         .header("content-type", "application/octet-stream")
         .body(request)
